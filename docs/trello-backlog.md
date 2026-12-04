@@ -250,11 +250,13 @@ Fechas de tiendas son una meta, no garantía de aprobación. Si el alcance o el 
 
 **Para iniciar:** revisar MVP y flujos; acordar versionado API, autenticación, paginación, validación y formato de error.
 
-**Entregable:** ADR y OpenAPI inicial en `docs/architecture/`.
+**Entregable:** [ADR-007 de arquitectura modular](architecture/ADR-007-arquitectura-modular.md) y [OpenAPI inicial](architecture/openapi.yaml).
 
 **Aceptación:** flujos principales tienen endpoints/responsables documentados; ninguna regla crítica depende de n8n.
 
 **Dependencias:** GRT-005, GRT-008.
+
+**Estado:** LISTO — 4 de diciembre de 2026. Contrato inicial con 38 operaciones en 29 rutas. Se verificaron lectura YAML, referencias, parámetros de ruta, identificadores únicos, seguridad explícita y cobertura de los escenarios de diseño. Laravel conserva autoridad sobre todas las reglas críticas. GRT-010 define persistencia y GRT-021 concreta el modelo de tenants y los permisos del panel.
 
 ### [GRT-010] Diseñar esquema PostgreSQL e historial inmutable
 **Épica:** E03/E04 · **Puntos:** 5 · **Responsable:** Backend

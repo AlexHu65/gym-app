@@ -1,0 +1,2653 @@
+---
+openapi: 3.1.1
+info:
+  title: Gym Rat · API móvil y notificaciones de tienda
+  version: 0.1.0
+  description: Contrato inicial GRT-009 para implementación posterior. Los endpoints móviles usan /api/v1; las notificaciones se autentican por tienda. Los permisos de dominio y la matriz Free/desbloqueo los aplica Laravel.
+servers:
+- url: "/"
+  description: Origen Laravel del ambiente.
+tags:
+- name: Identidad
+- name: Catálogo
+- name: Entrenamiento
+- name: Retos e Insignias
+- name: Acceso y Pagos
+paths:
+  "/api/v1/auth/register":
+    post:
+      tags:
+      - Identidad
+      operationId: register
+      summary: Crea una cuenta personal y un token para el dispositivo.
+      security: []
+      x-permissions:
+      - público
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/Registration"
+      responses:
+        '201':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Token"
+                required:
+                - data
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/auth/login":
+    post:
+      tags:
+      - Identidad
+      operationId: login
+      summary: Emite un token revocable por dispositivo.
+      security: []
+      x-permissions:
+      - público
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/Login"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Token"
+                required:
+                - data
+        '401':
+          description: Credenciales inválidas.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                INVALID_CREDENTIALS:
+                  value:
+                    error:
+                      code: INVALID_CREDENTIALS
+                      message: Credenciales inválidas.
+                      request_id: req_demo_01
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/auth/password/forgot":
+    post:
+      tags:
+      - Identidad
+      operationId: requestPasswordReset
+      summary: Respuesta neutra, exista o no el correo.
+      security: []
+      x-permissions:
+      - público
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/ForgotPassword"
+      responses:
+        '202':
+          description: Operación completada.
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/auth/password/reset":
+    post:
+      tags:
+      - Identidad
+      operationId: resetPassword
+      summary: Aplica un token de recuperación válido de uso único.
+      security: []
+      x-permissions:
+      - público
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/ResetPassword"
+      responses:
+        '204':
+          description: Operación completada sin cuerpo.
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/auth/logout":
+    post:
+      tags:
+      - Identidad
+      operationId: logout
+      summary: Revoca el token del dispositivo actual
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      responses:
+        '204':
+          description: Operación completada sin cuerpo.
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/me":
+    get:
+      tags:
+      - Identidad
+      operationId: getProfile
+      summary: Consulta el perfil propio
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Profile"
+                required:
+                - data
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '429':
+          "$ref": "#/components/responses/Error429"
+    patch:
+      tags:
+      - Identidad
+      operationId: updateProfile
+      summary: Edita el perfil propio
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/UpdateProfile"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Profile"
+                required:
+                - data
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/me/deletion-requests":
+    post:
+      tags:
+      - Identidad
+      operationId: requestAccountDeletion
+      summary: Solicita la eliminación de la cuenta
+      description: Reutiliza la solicitud activa. La sesión se considera reciente durante los 15 minutos posteriores al login; si vence, la app solicita iniciar sesión y volver a intentar.
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      responses:
+        '202':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/DeletionRequest"
+                required:
+                - data
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: Se requiere autenticación reciente.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                REAUTHENTICATION_REQUIRED:
+                  value:
+                    error:
+                      code: REAUTHENTICATION_REQUIRED
+                      message: Se requiere autenticación reciente.
+                      request_id: req_demo_01
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/exercises":
+    get:
+      tags:
+      - Catálogo
+      operationId: searchExercises
+      summary: Busca ejercicios por texto o filtros bajo demanda
+      description: Devuelve metadatos de texto y cursor normalizado. Los filtros se pueden combinar. Activación pública sujeta a licencia.
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      parameters:
+      - "$ref": "#/components/parameters/Cursor"
+      - "$ref": "#/components/parameters/Limit"
+      - name: q
+        in: query
+        description: Texto a buscar.
+        required: false
+        schema:
+          type: string
+      - name: equipment
+        in: query
+        description: Equipo.
+        required: false
+        schema:
+          type: string
+      - name: body_part
+        in: query
+        description: Parte del cuerpo.
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/Exercise"
+                  meta:
+                    "$ref": "#/components/schemas/PageMeta"
+                required:
+                - data
+                - meta
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+        '503':
+          description: Proveedor temporalmente indisponible o cuota compartida agotada.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                CATALOG_UNAVAILABLE:
+                  value:
+                    error:
+                      code: CATALOG_UNAVAILABLE
+                      message: Proveedor temporalmente indisponible o cuota compartida agotada.
+                      request_id: req_demo_01
+  "/api/v1/exercises/{ref}":
+    get:
+      tags:
+      - Catálogo
+      operationId: getExercise
+      summary: Consulta el detalle textual de un ejercicio
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      parameters:
+      - "$ref": "#/components/parameters/Ref"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Exercise"
+                required:
+                - data
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '429':
+          "$ref": "#/components/responses/Error429"
+        '503':
+          description: Proveedor temporalmente indisponible o cuota compartida agotada.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                CATALOG_UNAVAILABLE:
+                  value:
+                    error:
+                      code: CATALOG_UNAVAILABLE
+                      message: Proveedor temporalmente indisponible o cuota compartida agotada.
+                      request_id: req_demo_01
+  "/api/v1/exercises/{ref}/media/{kind}":
+    get:
+      tags:
+      - Catálogo
+      operationId: getExerciseMedia
+      summary: Obtiene un medio permitido dentro de la app
+      description: Transmite el medio autorizado respetando headers y caché del proveedor; bodymaps y video no-store. El catálogo ni el historial contienen enlaces de descarga ni tokens del proveedor.
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - licencia-y-plan-vigentes
+      - desbloqueo-completo
+      parameters:
+      - "$ref": "#/components/parameters/Ref"
+      - name: kind
+        in: path
+        description: Tipo de medio, sujeto a habilitación.
+        required: true
+        schema:
+          type: string
+          enum:
+          - thumbnail
+          - image
+          - bodymap
+          - video
+      - name: Range
+        in: header
+        description: Rango de bytes cuando se solicite reproducción parcial.
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Medio autorizado.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            image/*: {}
+            video/*: {}
+        '206':
+          description: Rango de medio autorizado.
+          headers:
+            Content-Range:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            video/*: {}
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: Medio bloqueado por acceso, plan o licencia.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: Medio bloqueado por acceso, plan o licencia.
+                      request_id: req_demo_01
+                MEDIA_NOT_AVAILABLE:
+                  value:
+                    error:
+                      code: MEDIA_NOT_AVAILABLE
+                      message: Medio bloqueado por acceso, plan o licencia.
+                      request_id: req_demo_01
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '416':
+          description: Rango no satisfacible.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '429':
+          "$ref": "#/components/responses/Error429"
+        '503':
+          description: Proveedor temporalmente indisponible o cuota compartida agotada.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                CATALOG_UNAVAILABLE:
+                  value:
+                    error:
+                      code: CATALOG_UNAVAILABLE
+                      message: Proveedor temporalmente indisponible o cuota compartida agotada.
+                      request_id: req_demo_01
+  "/api/v1/me/favorites":
+    get:
+      tags:
+      - Catálogo
+      operationId: listFavorites
+      summary: Lista favoritos propios
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      - desbloqueo-completo
+      parameters:
+      - "$ref": "#/components/parameters/Cursor"
+      - "$ref": "#/components/parameters/Limit"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/Favorite"
+                  meta:
+                    "$ref": "#/components/schemas/PageMeta"
+                required:
+                - data
+                - meta
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: La cuenta requiere el desbloqueo completo.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/me/favorites/{ref}":
+    put:
+      tags:
+      - Catálogo
+      operationId: putFavorite
+      summary: Agrega un favorito de forma idempotente
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      - desbloqueo-completo
+      parameters:
+      - "$ref": "#/components/parameters/Ref"
+      responses:
+        '204':
+          description: Operación completada sin cuerpo.
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: La cuenta requiere el desbloqueo completo.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '429':
+          "$ref": "#/components/responses/Error429"
+        '503':
+          description: Proveedor temporalmente indisponible o cuota compartida agotada.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                CATALOG_UNAVAILABLE:
+                  value:
+                    error:
+                      code: CATALOG_UNAVAILABLE
+                      message: Proveedor temporalmente indisponible o cuota compartida agotada.
+                      request_id: req_demo_01
+    delete:
+      tags:
+      - Catálogo
+      operationId: deleteFavorite
+      summary: Elimina un favorito propio si existe
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      - desbloqueo-completo
+      parameters:
+      - "$ref": "#/components/parameters/Ref"
+      responses:
+        '204':
+          description: Operación completada sin cuerpo.
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: La cuenta requiere el desbloqueo completo.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/plans":
+    get:
+      tags:
+      - Entrenamiento
+      operationId: listPlans
+      summary: Lista planes propios
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      - desbloqueo-completo
+      parameters:
+      - "$ref": "#/components/parameters/Cursor"
+      - "$ref": "#/components/parameters/Limit"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/Plan"
+                  meta:
+                    "$ref": "#/components/schemas/PageMeta"
+                required:
+                - data
+                - meta
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: La cuenta requiere el desbloqueo completo.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+    post:
+      tags:
+      - Entrenamiento
+      operationId: createPlan
+      summary: Crea un plan
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      - desbloqueo-completo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/PlanInput"
+      responses:
+        '201':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Plan"
+                required:
+                - data
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: La cuenta requiere el desbloqueo completo.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/plans/{id}":
+    get:
+      tags:
+      - Entrenamiento
+      operationId: getPlan
+      summary: Consulta un plan propio
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      - desbloqueo-completo
+      parameters:
+      - "$ref": "#/components/parameters/Id"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Plan"
+                required:
+                - data
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: La cuenta requiere el desbloqueo completo.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '429':
+          "$ref": "#/components/responses/Error429"
+    patch:
+      tags:
+      - Entrenamiento
+      operationId: updatePlan
+      summary: Edita el recurso propio
+      description: La edición conserva las sesiones históricas.
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      - desbloqueo-completo
+      parameters:
+      - "$ref": "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/PlanPatch"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Plan"
+                required:
+                - data
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: La cuenta requiere el desbloqueo completo.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+    delete:
+      tags:
+      - Entrenamiento
+      operationId: deletePlan
+      summary: Elimina el recurso propio
+      description: La eliminación conserva las sesiones históricas.
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      - desbloqueo-completo
+      parameters:
+      - "$ref": "#/components/parameters/Id"
+      responses:
+        '204':
+          description: Operación completada sin cuerpo.
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: La cuenta requiere el desbloqueo completo.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/calendar/entries":
+    get:
+      tags:
+      - Entrenamiento
+      operationId: listCalendarEntrys
+      summary: Lista entradas de calendario propios
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      - desbloqueo-completo
+      parameters:
+      - "$ref": "#/components/parameters/From"
+      - "$ref": "#/components/parameters/To"
+      - "$ref": "#/components/parameters/Cursor"
+      - "$ref": "#/components/parameters/Limit"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/CalendarEntry"
+                  meta:
+                    "$ref": "#/components/schemas/PageMeta"
+                required:
+                - data
+                - meta
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: La cuenta requiere el desbloqueo completo.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+    post:
+      tags:
+      - Entrenamiento
+      operationId: createCalendarEntry
+      summary: Crea una entrada de calendario
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      - desbloqueo-completo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CalendarInput"
+      responses:
+        '201':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/CalendarEntry"
+                required:
+                - data
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: La cuenta requiere el desbloqueo completo.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/calendar/entries/{id}":
+    patch:
+      tags:
+      - Entrenamiento
+      operationId: updateCalendarEntry
+      summary: Edita el recurso propio
+      description: El plan referenciado debe pertenecer a la cuenta.
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      - desbloqueo-completo
+      parameters:
+      - "$ref": "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CalendarPatch"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/CalendarEntry"
+                required:
+                - data
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: La cuenta requiere el desbloqueo completo.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+    delete:
+      tags:
+      - Entrenamiento
+      operationId: deleteCalendarEntry
+      summary: Elimina el recurso propio
+      description: Elimina solo la entrada del calendario.
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      - desbloqueo-completo
+      parameters:
+      - "$ref": "#/components/parameters/Id"
+      responses:
+        '204':
+          description: Operación completada sin cuerpo.
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: La cuenta requiere el desbloqueo completo.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/plan-templates":
+    get:
+      tags:
+      - Entrenamiento
+      operationId: listPlanTemplates
+      summary: Lista plantillas iniciales
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - lectura-de-plantillas
+      - desbloqueo-completo
+      parameters:
+      - "$ref": "#/components/parameters/Cursor"
+      - "$ref": "#/components/parameters/Limit"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/Plan"
+                  meta:
+                    "$ref": "#/components/schemas/PageMeta"
+                required:
+                - data
+                - meta
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: La cuenta requiere el desbloqueo completo.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/workouts":
+    post:
+      tags:
+      - Entrenamiento
+      operationId: createWorkout
+      summary: Abre un borrador
+      description: En blanco o con un plan propio autorizado. Crear el borrador no consume la vista previa. No requiere una consulta a MuscleWiki.
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/WorkoutCreate"
+      responses:
+        '201':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Workout"
+                required:
+                - data
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: El uso de un plan requiere acceso.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: El uso de un plan requiere acceso.
+                      request_id: req_demo_01
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+    get:
+      tags:
+      - Entrenamiento
+      operationId: listWorkoutHistory
+      summary: Lista sesiones completadas de la cuenta
+      description: Free ve la única sesión de vista previa. Con acceso completo, historial paginado por fecha de finalización e ID en orden descendente. Borradores, incluidos los que no consumieron la vista previa, se recuperan por su ID.
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      parameters:
+      - "$ref": "#/components/parameters/Cursor"
+      - "$ref": "#/components/parameters/Limit"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/Workout"
+                  meta:
+                    "$ref": "#/components/schemas/PageMeta"
+                required:
+                - data
+                - meta
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/workouts/{id}":
+    get:
+      tags:
+      - Entrenamiento
+      operationId: getWorkout
+      summary: Consulta un borrador o una sesión completada propia
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      parameters:
+      - "$ref": "#/components/parameters/Id"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Workout"
+                required:
+                - data
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: El historial de esta sesión requiere desbloqueo. Los borradores propios siguen disponibles.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '429':
+          "$ref": "#/components/responses/Error429"
+    put:
+      tags:
+      - Entrenamiento
+      operationId: saveWorkoutDraft
+      summary: Reemplaza el contenido de un borrador propio
+      description: Guarda las series y devuelve la nueva versión. Carga, repeticiones y RPE son datos propios. Las referencias seleccionadas previamente siguen siendo válidas para guardar ante una caída del proveedor. Si plan_id se omite, conserva el plan actual; null desvincula el borrador. Un nuevo plan debe ser propio y autorizado.
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      parameters:
+      - "$ref": "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/WorkoutUpdate"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Workout"
+                required:
+                - data
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: Vincular un nuevo plan requiere desbloqueo. Guardar un borrador existente sigue permitido tras agotar la vista previa.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              example:
+                error:
+                  code: UNLOCK_REQUIRED
+                  message: Vincular un plan requiere desbloqueo.
+                  request_id: req_demo_01
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '409':
+          description: Versión anterior o sesión completada.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                WORKOUT_VERSION_CONFLICT:
+                  value:
+                    error:
+                      code: WORKOUT_VERSION_CONFLICT
+                      message: Versión anterior o sesión completada.
+                      request_id: req_demo_01
+                WORKOUT_ALREADY_COMPLETED:
+                  value:
+                    error:
+                      code: WORKOUT_ALREADY_COMPLETED
+                      message: Versión anterior o sesión completada.
+                      request_id: req_demo_01
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/workouts/{id}/complete":
+    post:
+      tags:
+      - Entrenamiento
+      operationId: completeWorkout
+      summary: Finaliza una sesión y aplica el límite Free
+      description: Requiere una serie válida. Comprueba versión y acceso de forma atómica. Solo un dispositivo consume la vista previa. Ante UNLOCK_REQUIRED el borrador permanece editable. La misma clave con la misma solicitud devuelve la respuesta previa, incluido preview_consumed. Una compra posterior permite intentar finalizar de nuevo con una clave nueva.
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      parameters:
+      - "$ref": "#/components/parameters/Id"
+      - "$ref": "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/WorkoutComplete"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/WorkoutCompletion"
+                required:
+                - data
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: La cuenta requiere el desbloqueo completo.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '409':
+          description: Versión anterior, sesión completada o clave reutilizada con otra entrada.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                WORKOUT_VERSION_CONFLICT:
+                  value:
+                    error:
+                      code: WORKOUT_VERSION_CONFLICT
+                      message: Versión anterior, sesión completada o clave reutilizada con otra entrada.
+                      request_id: req_demo_01
+                WORKOUT_ALREADY_COMPLETED:
+                  value:
+                    error:
+                      code: WORKOUT_ALREADY_COMPLETED
+                      message: Versión anterior, sesión completada o clave reutilizada con otra entrada.
+                      request_id: req_demo_01
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: Versión anterior, sesión completada o clave reutilizada con otra entrada.
+                      request_id: req_demo_01
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/progress/exercises/{ref}":
+    get:
+      tags:
+      - Entrenamiento
+      operationId: getExerciseProgress
+      summary: Consulta cargas registradas por ejercicio
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      - desbloqueo-completo
+      parameters:
+      - "$ref": "#/components/parameters/Ref"
+      - "$ref": "#/components/parameters/From"
+      - "$ref": "#/components/parameters/To"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/ExerciseProgress"
+                required:
+                - data
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: La cuenta requiere el desbloqueo completo.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/progress/weekly":
+    get:
+      tags:
+      - Entrenamiento
+      operationId: getWeeklyProgress
+      summary: Consulta sesiones completadas por semana
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      - desbloqueo-completo
+      parameters:
+      - "$ref": "#/components/parameters/From"
+      - "$ref": "#/components/parameters/To"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/WeeklyProgress"
+                required:
+                - data
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: La cuenta requiere el desbloqueo completo.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/challenges/current":
+    get:
+      tags:
+      - Retos e Insignias
+      operationId: getCurrentChallenge
+      summary: Consulta el reto vigente y su avance
+      description: Inscripción automática. El avance cuenta cada sesión válida una vez. data=null cuando no hay reto vigente.
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      - desbloqueo-completo
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    oneOf:
+                    - "$ref": "#/components/schemas/Challenge"
+                    - type: 'null'
+                required:
+                - data
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: La cuenta requiere el desbloqueo completo.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/me/badges":
+    get:
+      tags:
+      - Retos e Insignias
+      operationId: listBadges
+      summary: Lista insignias propias
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - propietario
+      - desbloqueo-completo
+      parameters:
+      - "$ref": "#/components/parameters/Cursor"
+      - "$ref": "#/components/parameters/Limit"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/Badge"
+                  meta:
+                    "$ref": "#/components/schemas/PageMeta"
+                required:
+                - data
+                - meta
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          description: La cuenta requiere el desbloqueo completo.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                UNLOCK_REQUIRED:
+                  value:
+                    error:
+                      code: UNLOCK_REQUIRED
+                      message: La cuenta requiere el desbloqueo completo.
+                      request_id: req_demo_01
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/access":
+    get:
+      tags:
+      - Acceso y Pagos
+      operationId: getAccess
+      summary: Consulta el estado de acceso y la vista previa
+      description: La tienda proporciona el precio final del storefront. Las capacidades son de Gym Rat; la disponibilidad de medios puede variar por licencia y plan.
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Access"
+                required:
+                - data
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '429':
+          "$ref": "#/components/responses/Error429"
+  "/api/v1/purchases/verify":
+    post:
+      tags:
+      - Acceso y Pagos
+      operationId: verifyPurchase
+      summary: Verifica evidencia de compra de Apple o Google
+      description: Valida con la tienda y deduplica por transacción verificada. Pendiente conserva el acceso previo. Misma clave y entrada devuelve la respuesta registrada. Para estado vigente consulta GET /api/v1/access.
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - cuenta-de-compra
+      parameters:
+      - "$ref": "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/PurchaseEvidence"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/PurchaseResult"
+                required:
+                - data
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '409':
+          description: La compra está vinculada a otra cuenta o la clave se reutilizó con otra entrada.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                PURCHASE_ACCOUNT_CONFLICT:
+                  value:
+                    error:
+                      code: PURCHASE_ACCOUNT_CONFLICT
+                      message: La compra está vinculada a otra cuenta o la clave se reutilizó con otra entrada.
+                      request_id: req_demo_01
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: La compra está vinculada a otra cuenta o la clave se reutilizó con otra entrada.
+                      request_id: req_demo_01
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+        '503':
+          description: No fue posible verificar el estado vigente de la tienda.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                STORE_UNAVAILABLE:
+                  value:
+                    error:
+                      code: STORE_UNAVAILABLE
+                      message: No fue posible verificar el estado vigente de la tienda.
+                      request_id: req_demo_01
+  "/api/v1/purchases/restore":
+    post:
+      tags:
+      - Acceso y Pagos
+      operationId: restorePurchases
+      summary: Restaura las compras recuperadas de las tiendas
+      description: Valida con la tienda y deduplica por transacción verificada. Pendiente conserva el acceso previo. Misma clave y entrada devuelve la respuesta registrada. Para estado vigente consulta GET /api/v1/access. La evidencia retomada de varias compras puede producir resultados por elemento; si todas las evidencias presentadas pertenecen a otra cuenta, devuelve conflicto.
+      security:
+      - MobileBearer: []
+      x-permissions:
+      - cuenta-autenticada
+      - cuenta-de-compra
+      parameters:
+      - "$ref": "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/RestorePurchases"
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/RestoreResult"
+                required:
+                - data
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '409':
+          description: La compra está vinculada a otra cuenta o la clave se reutilizó con otra entrada.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                PURCHASE_ACCOUNT_CONFLICT:
+                  value:
+                    error:
+                      code: PURCHASE_ACCOUNT_CONFLICT
+                      message: La compra está vinculada a otra cuenta o la clave se reutilizó con otra entrada.
+                      request_id: req_demo_01
+                IDEMPOTENCY_CONFLICT:
+                  value:
+                    error:
+                      code: IDEMPOTENCY_CONFLICT
+                      message: La compra está vinculada a otra cuenta o la clave se reutilizó con otra entrada.
+                      request_id: req_demo_01
+        '422':
+          "$ref": "#/components/responses/Error422"
+        '429':
+          "$ref": "#/components/responses/Error429"
+        '503':
+          description: No fue posible verificar el estado vigente de la tienda.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                STORE_UNAVAILABLE:
+                  value:
+                    error:
+                      code: STORE_UNAVAILABLE
+                      message: No fue posible verificar el estado vigente de la tienda.
+                      request_id: req_demo_01
+  "/webhooks/apple/app-store":
+    post:
+      tags:
+      - Acceso y Pagos
+      operationId: receiveAppleNotification
+      summary: Recibe una notificación firmada de App Store
+      description: Requiere verificar el JWS en signedPayload y la aplicación y entorno esperados. La autenticación viaja en el cuerpo firmado, fuera de los esquemas de cabecera que modela OpenAPI. Deduplica por identificador de notificación. Reconcilia con la tienda antes de cambiar acceso.
+      security: []
+      x-permissions:
+      - emisor-apple-verificado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/AppleNotification"
+      responses:
+        '204':
+          description: Evento autenticado registrado de forma durable o duplicado previamente registrado.
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '503':
+          "$ref": "#/components/responses/Error503"
+      x-body-authentication:
+        field: signedPayload
+        scheme: JWS de App Store Server Notifications V2
+        required: true
+  "/webhooks/google/play":
+    post:
+      tags:
+      - Acceso y Pagos
+      operationId: receiveGoogleNotification
+      summary: Recibe una notificación Play Billing por Pub/Sub
+      description: Valida token OIDC, audiencia e identidad configurada. Decodifica message.data y deduplica por identificador verificado. Reconcilia con la API de Google Play antes de cambiar acceso.
+      security:
+      - GooglePubSubOidc: []
+      x-permissions:
+      - identidad-pubsub-autorizada
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/GoogleNotification"
+      responses:
+        '204':
+          description: Evento autenticado registrado de forma durable o duplicado previamente registrado.
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '503':
+          "$ref": "#/components/responses/Error503"
+components:
+  securitySchemes:
+    MobileBearer:
+      type: http
+      scheme: bearer
+      description: Token revocable del dispositivo.
+    GooglePubSubOidc:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token OIDC de Cloud Pub/Sub, distinto del token móvil.
+  parameters:
+    Id:
+      name: id
+      in: path
+      description: Identificador opaco del recurso.
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    Ref:
+      name: ref
+      in: path
+      description: Referencia opaca del ejercicio.
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    Cursor:
+      name: cursor
+      in: query
+      description: Cursor devuelto en meta.next_cursor.
+      required: false
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      description: Tamaño máximo de página.
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+    From:
+      name: from
+      in: query
+      description: Inicio inclusivo en la zona del perfil.
+      required: true
+      schema:
+        type: string
+        format: date
+    To:
+      name: to
+      in: query
+      description: Fin inclusivo en la zona del perfil, igual o posterior al inicio.
+      required: true
+      schema:
+        type: string
+        format: date
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      description: Clave opaca por cuenta y operación. Conserva la clave al reintentar la misma solicitud.
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            request_id:
+              type: string
+            fields:
+              type: object
+              additionalProperties:
+                type: array
+                items:
+                  type: string
+          required:
+          - code
+          - message
+          - request_id
+      required:
+      - error
+    PageMeta:
+      type: object
+      properties:
+        next_cursor:
+          type:
+          - string
+          - 'null'
+          description: Cursor opaco para la página siguiente; null al terminar.
+      required:
+      - next_cursor
+    Registration:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+        display_name:
+          type: string
+          minLength: 1
+        timezone:
+          type: string
+          description: Zona IANA.
+          examples:
+          - America/Mexico_City
+        device_name:
+          type: string
+          minLength: 1
+      required:
+      - email
+      - password
+      - display_name
+      - timezone
+      - device_name
+    Login:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+        device_name:
+          type: string
+          minLength: 1
+      required:
+      - email
+      - password
+      - device_name
+    ForgotPassword:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+      - email
+    ResetPassword:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        token:
+          type: string
+          writeOnly: true
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - email
+      - token
+      - password
+    Profile:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+        display_name:
+          type: string
+          minLength: 1
+        timezone:
+          type: string
+          description: Zona IANA.
+          examples:
+          - America/Mexico_City
+      required:
+      - id
+      - email
+      - display_name
+      - timezone
+    UpdateProfile:
+      type: object
+      properties:
+        display_name:
+          type: string
+          minLength: 1
+        timezone:
+          type: string
+          description: Zona IANA.
+          examples:
+          - America/Mexico_City
+      minProperties: 1
+    Token:
+      type: object
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          enum:
+          - Bearer
+        user:
+          "$ref": "#/components/schemas/Profile"
+      required:
+      - access_token
+      - token_type
+      - user
+    DeletionRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          enum:
+          - requested
+          - processing
+          - completed
+        requested_at:
+          type: string
+          format: date-time
+          description: Instante con zona explícita, devuelto en UTC.
+      required:
+      - id
+      - status
+      - requested_at
+    Exercise:
+      type: object
+      properties:
+        ref:
+          type: string
+          minLength: 1
+        name:
+          type: string
+        equipment:
+          type: array
+          items:
+            type: string
+        body_parts:
+          type: array
+          items:
+            type: string
+        instructions:
+          type: array
+          items:
+            type: string
+        attribution:
+          type: string
+      required:
+      - ref
+      - name
+      - equipment
+      - body_parts
+      - attribution
+    Favorite:
+      type: object
+      properties:
+        exercise_ref:
+          type: string
+          minLength: 1
+        created_at:
+          type: string
+          format: date-time
+          description: Instante con zona explícita, devuelto en UTC.
+      required:
+      - exercise_ref
+      - created_at
+    PlanDay:
+      type: object
+      properties:
+        day_of_week:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: Lunes = 1, domingo = 7.
+        exercises:
+          type: array
+          items:
+            type: object
+            properties:
+              exercise_ref:
+                type: string
+                minLength: 1
+              target_sets:
+                type: integer
+                minimum: 1
+              target_reps:
+                type: integer
+                minimum: 1
+            required:
+            - exercise_ref
+            - target_sets
+            - target_reps
+      required:
+      - day_of_week
+      - exercises
+    PlanInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        days:
+          type: array
+          items:
+            "$ref": "#/components/schemas/PlanDay"
+          minItems: 1
+      required:
+      - name
+      - days
+    PlanPatch:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        days:
+          type: array
+          items:
+            "$ref": "#/components/schemas/PlanDay"
+          minItems: 1
+      minProperties: 1
+    Plan:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        days:
+          type: array
+          items:
+            "$ref": "#/components/schemas/PlanDay"
+          minItems: 1
+      required:
+      - id
+      - name
+      - days
+    CalendarInput:
+      type: object
+      properties:
+        plan_id:
+          type: string
+          minLength: 1
+        date:
+          type: string
+          format: date
+      required:
+      - plan_id
+      - date
+    CalendarPatch:
+      type: object
+      properties:
+        plan_id:
+          type: string
+          minLength: 1
+        date:
+          type: string
+          format: date
+      minProperties: 1
+    CalendarEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        plan_id:
+          type: string
+          minLength: 1
+        date:
+          type: string
+          format: date
+      required:
+      - id
+      - plan_id
+      - date
+    WorkoutCreate:
+      type: object
+      properties:
+        started_at:
+          type: string
+          format: date-time
+          description: Instante con zona explícita, devuelto en UTC.
+        plan_id:
+          type:
+          - string
+          - 'null'
+      required:
+      - started_at
+    WorkoutSet:
+      type: object
+      properties:
+        reps:
+          type: integer
+          minimum: 0
+        weight_kg:
+          type: number
+          minimum: 0
+        rpe:
+          type:
+          - number
+          - 'null'
+          description: Esfuerzo percibido opcional. Precisión y rango se fijan en GRT-016.
+      required:
+      - reps
+      - weight_kg
+    WorkoutExercise:
+      type: object
+      properties:
+        exercise_ref:
+          type: string
+          minLength: 1
+        sets:
+          type: array
+          items:
+            "$ref": "#/components/schemas/WorkoutSet"
+      required:
+      - exercise_ref
+      - sets
+    WorkoutUpdate:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        started_at:
+          type: string
+          format: date-time
+          description: Instante con zona explícita, devuelto en UTC.
+        exercises:
+          type: array
+          items:
+            "$ref": "#/components/schemas/WorkoutExercise"
+        plan_id:
+          type:
+          - string
+          - 'null'
+      required:
+      - version
+      - started_at
+      - exercises
+    WorkoutComplete:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        completed_at:
+          type: string
+          format: date-time
+          description: Instante con zona explícita, devuelto en UTC.
+      required:
+      - version
+      - completed_at
+    Workout:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        version:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          enum:
+          - draft
+          - completed
+        started_at:
+          type: string
+          format: date-time
+          description: Instante con zona explícita, devuelto en UTC.
+        exercises:
+          type: array
+          items:
+            "$ref": "#/components/schemas/WorkoutExercise"
+        plan_id:
+          type:
+          - string
+          - 'null'
+        completed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - version
+      - status
+      - started_at
+      - exercises
+      - completed_at
+    WorkoutCompletion:
+      type: object
+      properties:
+        workout:
+          "$ref": "#/components/schemas/Workout"
+        preview_consumed:
+          type: boolean
+      required:
+      - workout
+      - preview_consumed
+    ExerciseProgress:
+      type: object
+      properties:
+        exercise_ref:
+          type: string
+          minLength: 1
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        points:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+                format: date
+              max_weight_kg:
+                type: number
+                minimum: 0
+            required:
+            - date
+            - max_weight_kg
+      required:
+      - exercise_ref
+      - from
+      - to
+      - points
+    WeeklyProgress:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        weeks:
+          type: array
+          items:
+            type: object
+            properties:
+              week_start:
+                type: string
+                format: date
+              completed_workouts:
+                type: integer
+                minimum: 0
+            required:
+            - week_start
+            - completed_workouts
+      required:
+      - from
+      - to
+      - weeks
+    Challenge:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        title:
+          type: string
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        target_workouts:
+          type: integer
+          minimum: 1
+        completed_workouts:
+          type: integer
+          minimum: 0
+        status:
+          type: string
+          enum:
+          - active
+          - completed
+      required:
+      - id
+      - title
+      - from
+      - to
+      - target_workouts
+      - completed_workouts
+      - status
+    Badge:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        title:
+          type: string
+        awarded_at:
+          type: string
+          format: date-time
+          description: Instante con zona explícita, devuelto en UTC.
+      required:
+      - id
+      - title
+      - awarded_at
+    Access:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+          - free
+          - unlocked
+          - revoked
+        preview_available:
+          type: boolean
+        products:
+          type: array
+          items:
+            type: object
+            properties:
+              store:
+                type: string
+                enum:
+                - apple
+                - google
+              product_id:
+                type: string
+                minLength: 1
+            required:
+            - store
+            - product_id
+        capabilities:
+          type: array
+          items:
+            type: string
+            enum:
+            - workout_history
+            - plans
+            - favorites
+            - progress
+            - challenges
+            - catalog_media
+      required:
+      - state
+      - preview_available
+      - products
+      - capabilities
+    ApplePurchase:
+      type: object
+      properties:
+        store:
+          type: string
+          enum:
+          - apple
+        signed_transaction:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - store
+      - signed_transaction
+    GooglePurchase:
+      type: object
+      properties:
+        store:
+          type: string
+          enum:
+          - google
+        purchase_token:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - store
+      - purchase_token
+    PurchaseEvidence:
+      oneOf:
+      - "$ref": "#/components/schemas/ApplePurchase"
+      - "$ref": "#/components/schemas/GooglePurchase"
+    RestorePurchases:
+      type: object
+      properties:
+        purchases:
+          type: array
+          items:
+            "$ref": "#/components/schemas/PurchaseEvidence"
+          description: Evidencia recuperada en el dispositivo; vacío permite consultar el acceso ya vinculado a la cuenta.
+      required:
+      - purchases
+    PurchaseResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - verified
+          - pending
+          - rejected
+        access:
+          "$ref": "#/components/schemas/Access"
+      required:
+      - status
+      - access
+    RestoreResult:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              index:
+                type: integer
+                minimum: 0
+              status:
+                type: string
+                enum:
+                - verified
+                - pending
+                - rejected
+                - account_conflict
+            required:
+            - index
+            - status
+        access:
+          "$ref": "#/components/schemas/Access"
+      required:
+      - results
+      - access
+    AppleNotification:
+      type: object
+      properties:
+        signedPayload:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - signedPayload
+    GoogleNotification:
+      type: object
+      properties:
+        message:
+          type: object
+          properties:
+            messageId:
+              type: string
+              minLength: 1
+            data:
+              type: string
+              contentEncoding: base64
+            publishTime:
+              type: string
+              format: date-time
+              description: Instante con zona explícita, devuelto en UTC.
+          required:
+          - messageId
+          - data
+        subscription:
+          type: string
+          minLength: 1
+      required:
+      - message
+      - subscription
+  responses:
+    Error400:
+      description: Solicitud con formato inválido o cabecera obligatoria ausente.
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Error"
+          example:
+            error:
+              code: INVALID_REQUEST
+              message: Solicitud con formato inválido o cabecera obligatoria ausente.
+              request_id: req_demo_01
+    Error401:
+      description: Autenticación ausente o inválida.
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Error"
+          example:
+            error:
+              code: AUTH_REQUIRED
+              message: Autenticación ausente o inválida.
+              request_id: req_demo_01
+    Error403:
+      description: La operación requiere un permiso o desbloqueo.
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Error"
+          example:
+            error:
+              code: FORBIDDEN
+              message: La operación requiere un permiso o desbloqueo.
+              request_id: req_demo_01
+    Error404:
+      description: El recurso no existe, no es visible o no pertenece a la cuenta.
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Error"
+          example:
+            error:
+              code: RESOURCE_NOT_FOUND
+              message: El recurso no existe, no es visible o no pertenece a la cuenta.
+              request_id: req_demo_01
+    Error409:
+      description: La solicitud entra en conflicto con el estado actual.
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Error"
+          example:
+            error:
+              code: CONFLICT
+              message: La solicitud entra en conflicto con el estado actual.
+              request_id: req_demo_01
+    Error422:
+      description: Uno o más campos requieren corrección.
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Error"
+          example:
+            error:
+              code: VALIDATION_FAILED
+              message: Uno o más campos requieren corrección.
+              request_id: req_demo_01
+    Error429:
+      description: Se alcanzó el límite de solicitudes.
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Error"
+          example:
+            error:
+              code: RATE_LIMITED
+              message: Se alcanzó el límite de solicitudes.
+              request_id: req_demo_01
+      headers:
+        Retry-After:
+          description: Segundos de espera, si el servidor conoce el intervalo.
+          schema:
+            type: integer
+            minimum: 0
+    Error503:
+      description: El servicio requerido no está disponible temporalmente.
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Error"
+          example:
+            error:
+              code: SERVICE_UNAVAILABLE
+              message: El servicio requerido no está disponible temporalmente.
+              request_id: req_demo_01
+      headers:
+        Retry-After:
+          description: Segundos de espera, si el servidor conoce el intervalo.
+          schema:
+            type: integer
+            minimum: 0
